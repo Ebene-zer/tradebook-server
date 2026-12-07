@@ -9,11 +9,12 @@ const publicUser = {
   name: true,
   email: true,
   phone: true,
-  businessName: true,
-  currency: true,
+  role: true,
   createdAt: true,
+  businesses: { select: { id: true, name: true, currency: true } },
 } as const;
 
+/** Registers a trader and their first business in one transaction. */
 export async function register(input: RegisterInput) {
   const exists = await prisma.user.findUnique({ where: { email: input.email } });
   if (exists) throw AppError.conflict('Email already registered');
@@ -23,20 +24,26 @@ export async function register(input: RegisterInput) {
       name: input.name,
       email: input.email,
       phone: input.phone,
-      businessName: input.businessName,
       passwordHash: await bcrypt.hash(input.password, 10),
+      businesses: { create: { name: input.businessName ?? `${input.name}'s Shop` } },
     },
     select: publicUser,
   });
-  return { user, token: signToken({ sub: user.id }) };
+  return { user, token: signToken({ sub: user.id, bid: user.businesses[0]!.id }) };
 }
 
 export async function login(input: LoginInput) {
-  const user = await prisma.user.findUnique({ where: { email: input.email } });
+  const user = await prisma.user.findUnique({
+    where: { email: input.email },
+    include: { businesses: { select: { id: true }, orderBy: { createdAt: 'asc' }, take: 1 } },
+  });
   if (!user || !(await bcrypt.compare(input.password, user.passwordHash))) {
     throw AppError.unauthorized('Invalid email or password');
   }
-  return { token: signToken({ sub: user.id }) };
+  const business = user.businesses[0];
+  if (!business) throw AppError.forbidden('No business linked to this account');
+  // TODO: issue refresh token + Session row (FR-002); allow switching business.
+  return { token: signToken({ sub: user.id, bid: business.id }) };
 }
 
 export async function me(userId: string) {

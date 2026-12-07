@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import type { ZodObject } from 'zod';
 import { z } from 'zod';
-import { currentUserId, requireAuth } from '../middleware/auth.js';
+import { currentBusinessId, requireAuth } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { AppError } from './errors.js';
 
@@ -13,20 +13,30 @@ type Delegate = Record<
 
 const IdParams = z.object({ id: z.uuid() });
 
+export interface CrudOptions {
+  /** Transform validated create data (e.g. derive server-managed fields). */
+  onCreate?: (data: Record<string, any>) => Record<string, any>;
+  /** Fields that may be set on create but never changed afterwards. */
+  immutableOnUpdate?: string[];
+}
+
 /**
- * Builds standard REST routes for a user-owned, soft-deletable resource.
+ * Builds standard REST routes for a business-owned, soft-deletable descriptive record
+ * (products, customers). Do NOT use for financial/inventory records — those are append-only.
  * Clients send their own UUID `id` on create, so offline-created records keep the same id.
  */
-export function crudRouter(delegate: Delegate, schema: ZodObject) {
+export function crudRouter(delegate: Delegate, schema: ZodObject, opts: CrudOptions = {}) {
   const router = Router();
   router.use(requireAuth);
 
   const CreateSchema = schema.extend({ id: z.uuid() });
-  const UpdateSchema = schema.partial();
+  const UpdateSchema = schema
+    .omit(Object.fromEntries((opts.immutableOnUpdate ?? []).map((k) => [k, true])) as any)
+    .partial();
 
   router.get('/', async (req, res) => {
     const items = await delegate.findMany({
-      where: { userId: currentUserId(req), deletedAt: null },
+      where: { businessId: currentBusinessId(req), deletedAt: null },
       orderBy: { updatedAt: 'desc' },
     });
     res.json(items);
@@ -34,7 +44,7 @@ export function crudRouter(delegate: Delegate, schema: ZodObject) {
 
   router.get('/:id', validate(IdParams, 'params'), async (req, res) => {
     const item = await delegate.findFirst({
-      where: { id: res.locals.params.id, userId: currentUserId(req), deletedAt: null },
+      where: { id: res.locals.params.id, businessId: currentBusinessId(req), deletedAt: null },
     });
     if (!item) throw AppError.notFound();
     res.json(item);
@@ -42,15 +52,18 @@ export function crudRouter(delegate: Delegate, schema: ZodObject) {
 
   router.post('/', validate(CreateSchema), async (req, res) => {
     const item = await delegate.create({
-      data: { ...res.locals.body, userId: currentUserId(req) },
+      data: {
+        ...(opts.onCreate?.(res.locals.body) ?? res.locals.body),
+        businessId: currentBusinessId(req),
+      },
     });
     res.status(201).json(item);
   });
 
   router.patch('/:id', validate(IdParams, 'params'), validate(UpdateSchema), async (req, res) => {
     const { count } = await delegate.updateMany({
-      where: { id: res.locals.params.id, userId: currentUserId(req), deletedAt: null },
-      data: res.locals.body,
+      where: { id: res.locals.params.id, businessId: currentBusinessId(req), deletedAt: null },
+      data: { ...res.locals.body, version: { increment: 1 } },
     });
     if (!count) throw AppError.notFound();
     res.json(await delegate.findFirst({ where: { id: res.locals.params.id } }));
@@ -58,8 +71,8 @@ export function crudRouter(delegate: Delegate, schema: ZodObject) {
 
   router.delete('/:id', validate(IdParams, 'params'), async (req, res) => {
     const { count } = await delegate.updateMany({
-      where: { id: res.locals.params.id, userId: currentUserId(req), deletedAt: null },
-      data: { deletedAt: new Date() },
+      where: { id: res.locals.params.id, businessId: currentBusinessId(req), deletedAt: null },
+      data: { deletedAt: new Date(), isActive: false, version: { increment: 1 } },
     });
     if (!count) throw AppError.notFound();
     res.status(204).end();
