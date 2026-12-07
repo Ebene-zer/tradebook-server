@@ -3,6 +3,7 @@ import { env } from '../config/env.js';
 
 export interface TokenPayload {
   sub: string; // user id
+  bid: string; // active business id
 }
 
 export function signToken(payload: TokenPayload): string {

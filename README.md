@@ -17,9 +17,12 @@ Backend API for Tradebook, an offline-first stock and credit book.
 - Health and database health checks
 - User registration, login, and current-user endpoint
 - Product and customer CRUD
-- Credit entries and customer balance summaries
-- Offline sync pull and push for products, customers, stock movements, and credit entries
+- Records scoped per business (each user gets a business on registration)
+- Credit transactions (read-only) and customer balance summaries
+- Offline sync pull for all business records; push for products and customers with version-based conflict detection
 - Sync support for client-generated IDs, incremental updates, and soft deletions
+
+Data model: see [docs/ERD.md](docs/ERD.md).
 
 ## Run locally
 
