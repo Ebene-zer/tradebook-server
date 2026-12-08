@@ -24,10 +24,10 @@ erDiagram
 
     USER {
         uuid id PK
-        string name
-        string email UK
-        string phone
-        string password_hash
+        string phone UK "login, E.164"
+        string pin_hash "4-digit PIN, bcrypt"
+        string name "optional"
+        string email UK "optional"
         enum role "TRADER | ADMIN"
         timestamp created_at
         timestamp updated_at
@@ -181,4 +181,5 @@ erDiagram
 - **Credit (BR-003, BR-005):** `outstanding_balance = original_amount − Σ repayments − adjustment_amount`; status becomes `PAID` at zero. Repayments are validated against the balance (FR-031).
 - **SMS (FR-037–040, BR-009):** `idempotency_key` stops duplicate sends on retry; `sms_opt_in` on Customer covers communication preferences.
 - **Sync (§8):** `SYNC_RECORD` logs each pushed operation with an idempotency key and status. Financial/inventory records are append-only (no last-write-wins); descriptive records (Product, Customer) use `version` for conflict detection.
+- **Login (FR-001):** traders sign in with phone number + 4-digit PIN (matches the UI). Phones are stored in E.164 (`+233…`); login is rate-limited (5 failed attempts / 15 min per phone) because a 4-digit PIN is easy to guess.
 - **Money:** all amounts are `decimal(12,2)` (NFR-019).

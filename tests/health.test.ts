@@ -28,3 +28,17 @@ describe('API skeleton', () => {
     expect(res.body.error.code).toBe('BAD_REQUEST');
   });
 });
+
+describe('auth validation', () => {
+  it('rejects a PIN that is not 4 digits', async () => {
+    const res = await request(app)
+      .post('/api/v1/auth/register')
+      .send({ phone: '024 810 3340', pin: '12', shopName: 'Makola Mart' });
+    expect(res.status).toBe(400);
+  });
+
+  it('rejects an invalid phone number', async () => {
+    const res = await request(app).post('/api/v1/auth/login').send({ phone: '123', pin: '1234' });
+    expect(res.status).toBe(400);
+  });
+});

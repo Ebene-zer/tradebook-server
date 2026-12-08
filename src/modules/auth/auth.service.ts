@@ -11,21 +11,22 @@ const publicUser = {
   phone: true,
   role: true,
   createdAt: true,
-  businesses: { select: { id: true, name: true, currency: true } },
+  businesses: { select: { id: true, name: true, location: true, currency: true } },
 } as const;
 
 /** Registers a trader and their first business in one transaction. */
 export async function register(input: RegisterInput) {
-  const exists = await prisma.user.findUnique({ where: { email: input.email } });
-  if (exists) throw AppError.conflict('Email already registered');
+  const exists = await prisma.user.findUnique({ where: { phone: input.phone } });
+  if (exists) throw AppError.conflict('Phone number already registered');
 
   const user = await prisma.user.create({
     data: {
-      name: input.name,
-      email: input.email,
       phone: input.phone,
-      passwordHash: await bcrypt.hash(input.password, 10),
-      businesses: { create: { name: input.businessName ?? `${input.name}'s Shop` } },
+      name: input.name,
+      pinHash: await bcrypt.hash(input.pin, 10),
+      businesses: {
+        create: { name: input.shopName, location: input.marketTown, phone: input.phone },
+      },
     },
     select: publicUser,
   });
@@ -34,11 +35,11 @@ export async function register(input: RegisterInput) {
 
 export async function login(input: LoginInput) {
   const user = await prisma.user.findUnique({
-    where: { email: input.email },
+    where: { phone: input.phone },
     include: { businesses: { select: { id: true }, orderBy: { createdAt: 'asc' }, take: 1 } },
   });
-  if (!user || !(await bcrypt.compare(input.password, user.passwordHash))) {
-    throw AppError.unauthorized('Invalid email or password');
+  if (!user || !(await bcrypt.compare(input.pin, user.pinHash))) {
+    throw AppError.unauthorized('Invalid phone number or PIN');
   }
   const business = user.businesses[0];
   if (!business) throw AppError.forbidden('No business linked to this account');

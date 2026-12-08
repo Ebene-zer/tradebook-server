@@ -7,7 +7,7 @@ Backend API for Tradebook, an offline-first stock and credit book.
 - Node.js 20+ and TypeScript
 - Express 5
 - PostgreSQL and Prisma 7
-- Zod validation, JWT authentication, and bcrypt password hashing
+- Zod validation, JWT authentication, and bcrypt PIN hashing
 - Pino logging
 - Vitest and Supertest
 - Docker Compose
@@ -15,7 +15,7 @@ Backend API for Tradebook, an offline-first stock and credit book.
 ## Implemented
 
 - Health and database health checks
-- User registration, login, and current-user endpoint
+- Phone number + 4-digit PIN registration and login (rate-limited), and current-user endpoint
 - Product and customer CRUD
 - Records scoped per business (each user gets a business on registration)
 - Credit transactions (read-only) and customer balance summaries

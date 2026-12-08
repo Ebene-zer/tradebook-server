@@ -19,10 +19,10 @@ erDiagram
 
     USER {
         uuid id PK
-        string name
-        string email UK
-        string phone
-        string password_hash
+        string phone UK "login, E.164"
+        string pin_hash "4-digit PIN, bcrypt"
+        string name "optional"
+        string email UK "optional"
         enum role "TRADER | ADMIN"
         timestamp created_at
         timestamp updated_at
