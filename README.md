@@ -46,6 +46,7 @@ Frontend: [TradeBook](https://github.com/Ebene-zer/TradeBook). Data model: [docs
 
 ```bash
 cp .env.example .env
+#Update .env with actual credentials before running below commands
 docker compose up -d db
 npm install
 npm run db:migrate
