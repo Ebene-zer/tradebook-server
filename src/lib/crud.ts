@@ -18,6 +18,8 @@ export interface CrudOptions {
   onCreate?: (data: Record<string, any>) => Record<string, any>;
   /** Fields that may be set on create but never changed afterwards. */
   immutableOnUpdate?: string[];
+  /** Enrich list results (e.g. add computed balances). */
+  decorateList?: (items: any[], businessId: string) => Promise<any[]>;
 }
 
 /**
@@ -39,7 +41,7 @@ export function crudRouter(delegate: Delegate, schema: ZodObject, opts: CrudOpti
       where: { businessId: currentBusinessId(req), deletedAt: null },
       orderBy: { updatedAt: 'desc' },
     });
-    res.json(items);
+    res.json(opts.decorateList ? await opts.decorateList(items, currentBusinessId(req)) : items);
   });
 
   router.get('/:id', validate(IdParams, 'params'), async (req, res) => {
